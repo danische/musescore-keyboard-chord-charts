@@ -29,9 +29,9 @@ MuseScore {
    // MuseScore scans for dialog metadata before the first code block.
    pluginType: "dialog"
    id: dialog
-   property bool groupByBar: false
+   property string mode: "Chords"
    width: 400
-   height: 170
+   height: 210
    onRun: console.info("[KeyboardChordCharts] Dialog started")
 
    Column {
@@ -42,14 +42,20 @@ MuseScore {
       MU.RoundedRadioButton {
          width: parent.width
          text: qsTr("Chords — notes played together")
-         checked: !dialog.groupByBar
-         onToggled: dialog.groupByBar = false
+         checked: dialog.mode === "Chords"
+         onToggled: dialog.mode = "Chords"
       }
       MU.RoundedRadioButton {
          width: parent.width
-         checked: dialog.groupByBar
-         onToggled: dialog.groupByBar = true
+         checked: dialog.mode === "Arpeggios"
+         onToggled: dialog.mode = "Arpeggios"
          text: qsTr("Arpeggios — one chart per bar per voice")
+      }
+      MU.RoundedRadioButton {
+         width: parent.width
+         checked: dialog.mode === "Smart"
+         onToggled: dialog.mode = "Smart"
+         text: qsTr("Smart — chords and arpeggios in each bar")
       }
       Row {
          anchors.right: parent.right
@@ -64,8 +70,8 @@ MuseScore {
             onClicked: {
                curScore.startCmd()
                try {
-                  let count = addCharts(dialog.groupByBar)
-                  console.info("[KeyboardChordCharts]", dialog.groupByBar ? "Arpeggios" : "Chords",
+                  let count = addCharts(dialog.mode)
+                  console.info("[KeyboardChordCharts]", dialog.mode,
                                "charts added", count)
                } finally {
                   curScore.endCmd()
@@ -90,7 +96,7 @@ MuseScore {
       cursor.add(chart);
    }
 
-   function addCharts(groupByBar) {
+   function addCharts(chartMode) {
       let count = 0;
       var cursor = curScore.newCursor();
       var startStaff;
@@ -127,14 +133,14 @@ MuseScore {
             while (cursor.segment && (fullScore || cursor.tick < endTick)) {
                if (cursor.element && cursor.element.type === Element.CHORD) {
                   KeyboardChordCharts.collectNotes(groups, cursor.element.notes,
-                     cursor.tick, groupByBar ? cursor.measure.firstSegment.tick : cursor.tick);
+                     cursor.tick, cursor.measure.firstSegment.tick, chartMode);
                }
                cursor.next();
             }
 
             for (let i = 0; i < groups.length; i++) {
                let group = groups[i];
-               if (fullScore && group.notes.length < 3)
+               if (fullScore && chartMode !== "Smart" && group.notes.length < 3)
                   continue;
                cursor.rewindToTick(group.tick);
                addChart(cursor, group.notes);

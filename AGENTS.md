@@ -12,11 +12,14 @@ is unknown, the keyboard should still show what to play.
   directly with the two adjacent JavaScript files and `logo.png`. There is
   no build step. The `MuseScore 3.0` import is the API version used here.
 - `addCharts` scans each staff and all four voices independently. Without a
-  selection it processes groups with at least three visible pitches across
+  selection Chords and Arpeggios process groups with at least three visible pitches across
   the score. In a range selection it also processes single notes and dyads.
   The dialog defaults to Chords (one group per attack). Arpeggios groups
   visible pitches by measure within each voice and staff, anchored to the
-  first included attack. Repeated pitches count once. Octaves stay distinct.
+  first included attack. Smart gives each attack with two or more distinct
+  visible pitches its own diagram and groups single notes until the next
+  chord or bar line. Smart includes small groups even without a selection.
+  Repeated pitches count once. Octaves stay distinct.
 - The plugin adds two staff text elements per group, one for the name and
   one for the diagram. It places diagrams below the staff for zero-based
   voice indices 1 and 3. Keep edits grouped in one undo command. Running
@@ -42,7 +45,7 @@ is unknown, the keyboard should still show what to play.
 
 Run `npx jest` from the repository root with Node.js and
 npm available. Jest is not pinned in `package.json`. Extend these tests for
-changes to recognition or spelling. The grouping tests cover both modes. Check layout in MuseScore.
+changes to recognition or spelling. The grouping tests cover all three modes. Check layout in MuseScore.
 
 For rendering or traversal changes, open a copy of `examples/chords.mscz`
 in MuseScore 4 and compare with `images/chords.png`. The example already
