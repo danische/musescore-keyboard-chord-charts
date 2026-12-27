@@ -16,7 +16,7 @@
 //=============================================================================
 
 import QtQuick 2.2
-import QtQuick.Controls 2.2
+import Muse.UiComponents as MU
 import MuseScore 3.0
 import "keyboardChordCharts.js" as KeyboardChordCharts
 import "chordNames.js" as ChordNames
@@ -28,36 +28,44 @@ MuseScore {
    categoryCode: "diagrams"
    // MuseScore scans for dialog metadata before the first code block.
    pluginType: "dialog"
-   width: 360
+   id: dialog
+   property bool groupByBar: false
+   width: 400
    height: 170
    onRun: console.info("[KeyboardChordCharts] Dialog started")
 
    Column {
       anchors.centerIn: parent
+      width: parent.width - 40
       spacing: 8
 
-      RadioButton {
+      MU.RoundedRadioButton {
+         width: parent.width
          text: qsTr("Chords — notes played together")
-         checked: true
+         checked: !dialog.groupByBar
+         onToggled: dialog.groupByBar = false
       }
-      RadioButton {
-         id: arpeggios
+      MU.RoundedRadioButton {
+         width: parent.width
+         checked: dialog.groupByBar
+         onToggled: dialog.groupByBar = true
          text: qsTr("Arpeggios — one chart per bar per voice")
       }
       Row {
          anchors.right: parent.right
          spacing: 8
-         Button {
+         MU.FlatButton {
             text: qsTr("Cancel")
             onClicked: quit()
          }
-         Button {
+         MU.FlatButton {
             text: qsTr("Add charts")
+            accentButton: true
             onClicked: {
                curScore.startCmd()
                try {
-                  let count = addCharts(arpeggios.checked)
-                  console.info("[KeyboardChordCharts]", arpeggios.checked ? "Arpeggios" : "Chords",
+                  let count = addCharts(dialog.groupByBar)
+                  console.info("[KeyboardChordCharts]", dialog.groupByBar ? "Arpeggios" : "Chords",
                                "charts added", count)
                } finally {
                   curScore.endCmd()
