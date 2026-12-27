@@ -16,6 +16,7 @@
 //=============================================================================
 
 import QtQuick 2.2
+import QtQuick.Controls 2.2
 import MuseScore 3.0
 import "keyboardChordCharts.js" as KeyboardChordCharts
 import "chordNames.js" as ChordNames
@@ -33,27 +34,60 @@ MuseScore {
       }
    }
 
-   function getNoteList(notes) {
-      let noteList = [];
+   pluginType: "dialog"
+   width: 360
+   height: 170
+   onRun: {}
 
-      for (var i = 0; i < notes.length; i++) {
-         if (!notes[i].visible)
-            continue // skip invisible notes
-         noteList.push(notes[i].pitch);
+   Column {
+      anchors.centerIn: parent
+      spacing: 8
+
+      RadioButton {
+         text: qsTr("Chords — notes played together")
+         checked: true
       }
-      return noteList;
+      RadioButton {
+         id: arpeggios
+         text: qsTr("Arpeggios — one chart per bar per voice")
+      }
+      Row {
+         anchors.right: parent.right
+         spacing: 8
+         Button {
+            text: qsTr("Cancel")
+            onClicked: quit()
+         }
+         Button {
+            text: qsTr("Add charts")
+            onClicked: {
+               curScore.startCmd()
+               try {
+                  addCharts(arpeggios.checked)
+               } finally {
+                  curScore.endCmd()
+                  quit()
+               }
+            }
+         }
+      }
    }
 
-   function getChordChart(noteList) {
-      return '<font face="Keyboard Chord Diagram"/><font size="21"/>' + KeyboardChordCharts.getChordChart(noteList);
+   function addChart(cursor, notes) {
+      let name = newElement(Element.STAFF_TEXT);
+      name.text = ChordNames.getChordName(notes, cursor.keySignature);
+      cursor.add(name);
+
+      let chart = newElement(Element.STAFF_TEXT);
+      chart.fontSize *= 1.75;
+      chart.text = '<font face="Keyboard Chord Diagram"/><font size="21"/>' +
+                   KeyboardChordCharts.getChordChart(notes);
+      if (cursor.voice === 1 || cursor.voice === 3)
+         chart.placement = Placement.BELOW;
+      cursor.add(chart);
    }
 
-   function getChordName(noteList,key) {
-      return ChordNames.getChordName(noteList,key);
-   }
-
-   onRun: {
-      curScore.startCmd()
+   function addCharts(groupByBar) {
       var cursor = curScore.newCursor();
       var startStaff;
       var endStaff;
@@ -78,59 +112,30 @@ MuseScore {
          }
          endStaff = cursor.staffIdx;
       }
-      console.log(startStaff + " - " + endStaff + " - " + endTick)
 
       for (var staff = startStaff; staff <= endStaff; staff++) {
          for (var voice = 0; voice < 4; voice++) {
-            cursor.rewind(1); // beginning of selection
-            cursor.voice = voice;
+            cursor.rewind(fullScore ? 0 : 1);
             cursor.staffIdx = staff;
+            cursor.voice = voice;
 
-            if (fullScore)  // no selection
-               cursor.rewind(0); // beginning of score
+            let groups = [];
             while (cursor.segment && (fullScore || cursor.tick < endTick)) {
                if (cursor.element && cursor.element.type === Element.CHORD) {
-                  // First...we need to scan grace notes for existence and break them
-                  // into their appropriate lists with the correct ordering of notes.
-                  var leadingLifo = Array();   // List for leading grace notes
-                  var trailingFifo = Array();  // List for trailing grace notes
-                  var graceChords = cursor.element.graceNotes;
-                  // Build separate lists of leading and trailing grace note chords.
-                  if (graceChords.length > 0) {
-                     for (var chordNum = 0; chordNum < graceChords.length; chordNum++) {
-                        var noteType = graceChords[chordNum].notes[0].noteType
-                        if (noteType === NoteType.GRACE8_AFTER || noteType === NoteType.GRACE16_AFTER ||
-                           noteType === NoteType.GRACE32_AFTER) {
-                           trailingFifo.unshift(graceChords[chordNum])
-                        } else {
-                           leadingLifo.push(graceChords[chordNum])
-                        }
-                     }
-                  }
-
-                  let noteList = getNoteList(cursor.element.notes);
-                  if (noteList.length > 2 || !fullScore)
-                  {
-                     let chordNameText = newElement(Element.STAFF_TEXT);
-                     chordNameText.text = getChordName(noteList,cursor.keySignature);
-                     cursor.add(chordNameText);
-
-                     const chordChart = getChordChart(noteList);
-                     let text = newElement(Element.STAFF_TEXT);
-                     text.fontSize *= 1.75
-                     text.text = chordChart
-                     cursor.add(text);
-
-                     switch (cursor.voice) {
-                        case 1: case 3: text.placement = Placement.BELOW; break;
-                     }
-                  }
-               } // end if CHORD
+                  KeyboardChordCharts.collectNotes(groups, cursor.element.notes,
+                     cursor.tick, groupByBar ? cursor.measure.firstSegment.tick : cursor.tick);
+               }
                cursor.next();
-            } // end while segment
-         } // end for voice
-      } // end for staff
-      curScore.endCmd()
-      return;
-   } // end onRun
+            }
+
+            for (let i = 0; i < groups.length; i++) {
+               let group = groups[i];
+               if (fullScore && group.notes.length < 3)
+                  continue;
+               cursor.rewindToTick(group.tick);
+               addChart(cursor, group.notes);
+            }
+         }
+      }
+   }
 }

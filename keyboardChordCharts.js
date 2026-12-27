@@ -46,3 +46,25 @@ function getChordChart(notes) {
     }
     return "|" + chart + "|";
 }
+
+// Use the first visible attack as the anchor, even in a partial bar.
+function collectNotes(groups, notes, tick, groupTick) {
+    let group = groups[groups.length - 1];
+    for (let i = 0; i < notes.length; i++) {
+        if (!notes[i].visible)
+            continue;
+        if (!group || group.groupTick !== groupTick) {
+            group = { groupTick: groupTick, tick: tick, notes: [] };
+            groups.push(group);
+        }
+        const pitch = notes[i].pitch;
+        if (!group.notes.includes(pitch)) {
+            group.notes.push(pitch);
+            group.notes.sort(function(a, b) { return a - b; });
+        }
+    }
+}
+
+if (typeof module !== "undefined") {
+    module.exports = { collectNotes, getChordChart };
+}

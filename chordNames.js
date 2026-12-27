@@ -103,7 +103,6 @@ function getChordName(notes, key = keys['C/Am']) {
     return intervalName;
 }
 
-module.exports = {
-    getChordName,
-    keys,
-};
+if (typeof module !== "undefined") {
+    module.exports = { getChordName, keys };
+}
