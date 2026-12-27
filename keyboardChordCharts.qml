@@ -23,21 +23,14 @@ import "chordNames.js" as ChordNames
 
 MuseScore {
    version: "1.0"
-   title: "Plugins.Keyboard." + "ChordCharts"
-   id: mainWindow
-
-   Component.onCompleted : {
-      if (mscoreMajorVersion >= 4) {
-         mainWindow.title = "KeyboardChordCharts";
-         mainWindow.thumbnailName = "logo.png";
-         mainWindow.categoryCode = "diagrams";
-      }
-   }
-
+   title: "KeyboardChordCharts"
+   thumbnailName: "logo.png"
+   categoryCode: "diagrams"
+   // MuseScore scans for dialog metadata before the first code block.
    pluginType: "dialog"
    width: 360
    height: 170
-   onRun: {}
+   onRun: console.info("[KeyboardChordCharts] Dialog started")
 
    Column {
       anchors.centerIn: parent
@@ -63,7 +56,9 @@ MuseScore {
             onClicked: {
                curScore.startCmd()
                try {
-                  addCharts(arpeggios.checked)
+                  let count = addCharts(arpeggios.checked)
+                  console.info("[KeyboardChordCharts]", arpeggios.checked ? "Arpeggios" : "Chords",
+                               "charts added", count)
                } finally {
                   curScore.endCmd()
                   quit()
@@ -88,6 +83,7 @@ MuseScore {
    }
 
    function addCharts(groupByBar) {
+      let count = 0;
       var cursor = curScore.newCursor();
       var startStaff;
       var endStaff;
@@ -134,8 +130,10 @@ MuseScore {
                   continue;
                cursor.rewindToTick(group.tick);
                addChart(cursor, group.notes);
+               count++;
             }
          }
       }
+      return count;
    }
 }
